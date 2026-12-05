@@ -1,0 +1,13 @@
+{
+  "id": "./",
+  "name": "IA-JARVES",
+  "short_name": "JARVES",
+  "description": "Assistente de IA com motor local e arquitetura híbrida.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090e15",
+  "theme_color": "#090e15",
+  "orientation": "portrait"
+}
