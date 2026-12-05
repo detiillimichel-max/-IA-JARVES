@@ -40,8 +40,8 @@
   connectButton.addEventListener("click", async () => {
     const token = tokenInput.value.trim();
     if (!token) { status(false, "Informe o token Bearer gerado pelo próprio Solus. Não use tokens do Hugging Face aqui."); tokenInput.focus(); return; }
-    connectButton.disabled = true;
     status(false, "Solicitando conexão ao servidor local…");
+    connectButton.disabled = true;
     try {
       const adapter = new SolusAdapter(endpointInput.value.trim(), token);
       const result = await adapter.connect();
