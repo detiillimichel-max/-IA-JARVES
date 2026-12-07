@@ -1,68 +1,59 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#080d14">
-  <meta name="description" content="IA-JARVES — seu assistente de inteligência artificial.">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./assets/css/app.css">
-  <title>IA-JARVES</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000"><meta name="description" content="Assistente pessoal de inteligência artificial.">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./assets/css/app.css">
+<title>Assistente</title>
 </head>
 <body>
-  <main class="app-shell">
-    <header class="app-header">
-      <div class="brand">
-        <div class="brand-avatar" aria-hidden="true"><span>J</span><i></i></div>
-        <div class="brand-text"><strong>Jarves</strong><span id="headerStatus">Seu assistente pessoal</span></div>
-      </div>
-      <button id="settingsToggle" class="header-button" type="button" aria-expanded="false" aria-controls="connectionPanel" title="Configurar motor"><span aria-hidden="true">⚙</span></button>
+<main class="app-shell">
+  <header class="topbar">
+    <button id="settingsToggle" class="round-control" type="button" aria-label="Configurações">☰</button>
+    <button id="newChatButton" class="round-control" type="button" aria-label="Nova conversa">◌</button>
+  </header>
+
+  <section id="connectionPanel" class="connection-panel" hidden aria-label="Conexão do motor">
+    <div class="panel-heading"><strong>Motor de inteligência</strong><span id="connectionPill" class="status-pill offline">Desconectado</span></div>
+    <label for="endpoint">Endereço local</label><input id="endpoint" type="url" value="http://127.0.0.1:11434/v1" autocomplete="off">
+    <label for="token">Token local do Solus</label><input id="token" type="password" placeholder="Token Bearer do Solus" autocomplete="off">
+    <div class="panel-actions"><button id="connectButton" class="panel-primary" type="button">Conectar</button><button id="disconnectButton" class="panel-secondary" type="button" disabled>Desconectar</button></div>
+    <p id="connectionMessage" role="status">Ative o servidor local no Solus. Mantenha a opção LAN desligada.</p>
+    <p class="model-note">Modelo: <span id="modelLabel">Gemma 3 270M</span></p>
+  </section>
+
+  <section id="homeView" class="home-view" aria-label="Assistente">
+    <div id="welcomeActions" class="welcome-actions">
+      <button type="button" data-prompt="Crie uma ideia visual original e descreva como seria."><span class="action-icon">▧</span>Crie uma imagem ou figurinha</button>
+      <button type="button" data-prompt="Ajude-me a escrever ou editar um texto."><span class="action-icon">／</span>Escreva ou edite</button>
+      <button type="button" data-prompt="Ajude-me a organizar uma ideia ou um projeto."><span class="action-icon">♧</span>Organize minhas ideias</button>
+    </div>
+    <div id="messages" class="messages" aria-live="polite" aria-relevant="additions text"></div>
+    <div class="composer-wrap">
+      <form id="chatForm" class="composer">
+        <button id="plusButton" class="composer-plus" type="button" aria-label="Mais opções">＋</button>
+        <label class="sr-only" for="prompt">Mensagem</label>
+        <textarea id="prompt" rows="1" placeholder="Perguntar..." required></textarea>
+        <button id="micButton" class="composer-mic" type="button" aria-label="Ditado por voz">♩</button>
+        <button id="voiceButton" class="voice-button" type="button" aria-label="Abrir conversa por voz"><span class="voice-bars"><i></i><i></i><i></i><i></i><i></i></span></button>
+        <button id="sendButton" class="send-button" type="submit" aria-label="Enviar" hidden>↑</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="voiceView" class="voice-view" hidden aria-label="Conversa por voz">
+    <header class="voice-topbar">
+      <button id="voiceMenuButton" class="round-control" type="button" aria-label="Menu">☰</button>
+      <button id="voiceSettingsButton" class="round-control" type="button" aria-label="Configurações de voz">☷</button>
     </header>
-
-    <section id="connectionPanel" class="connection-panel" hidden aria-label="Configuração do motor local">
-      <div class="panel-title"><div><p class="eyebrow">MOTOR LOCAL</p><h2>Conectar ao Solus</h2></div><span id="connectionPill" class="status-pill offline">Desconectado</span></div>
-      <p class="panel-description">O Solus executa o Gemma no seu celular. Esta configuração é feita uma vez por sessão.</p>
-      <label for="endpoint">Endereço local</label>
-      <input id="endpoint" type="url" inputmode="url" value="http://127.0.0.1:11434/v1" autocomplete="off">
-      <label for="token">Token local do Solus</label>
-      <input id="token" type="password" placeholder="Token Bearer do servidor Solus" autocomplete="off">
-      <div class="connection-actions">
-        <button id="connectButton" class="primary-button" type="button">Conectar</button>
-        <button id="disconnectButton" class="quiet-button" type="button" disabled>Desconectar</button>
-      </div>
-      <p id="connectionMessage" class="connection-message" role="status">Ative o servidor Local OpenAI-Compatible API no Solus. Mantenha LAN desligada.</p>
-    </section>
-
-    <section class="chat-area" aria-label="Conversa com Jarves">
-      <div id="welcome" class="welcome">
-        <div class="welcome-orb" aria-hidden="true"><span>J</span><b></b></div>
-        <p class="welcome-kicker">INTELIGÊNCIA QUE ACOMPANHA VOCÊ</p>
-        <h1>Olá! Eu sou o <em>Jarves.</em></h1>
-        <p class="welcome-copy">Estou aqui para conversar, explicar, criar ideias e ajudar no que você estiver construindo.</p>
-        <div class="suggestions" aria-label="Sugestões de conversa">
-          <button class="suggestion" type="button" data-prompt="Me ensine uma coisa interessante sobre tecnologia.">✦ <span>Me ensine algo novo</span></button>
-          <button class="suggestion" type="button" data-prompt="Ajude-me a planejar um aplicativo do zero.">⌘ <span>Vamos criar um aplicativo</span></button>
-          <button class="suggestion" type="button" data-prompt="Explique inteligência artificial de um jeito simples, com exemplos.">◎ <span>Explique uma ideia</span></button>
-          <button class="suggestion" type="button" data-prompt="Quero conversar. Faça uma pergunta interessante para começarmos.">☼ <span>Vamos conversar</span></button>
-        </div>
-      </div>
-
-      <div id="messages" class="messages" aria-live="polite" aria-relevant="additions text"></div>
-
-      <div class="composer-wrap">
-        <div class="model-line"><span class="model-indicator"></span><span id="modelLabel">Gemma 3 270M</span><span class="model-source">via Solus local</span></div>
-        <form id="chatForm" class="composer">
-          <label class="sr-only" for="prompt">Mensagem para Jarves</label>
-          <textarea id="prompt" rows="1" placeholder="Pergunte qualquer coisa..." required></textarea>
-          <button id="sendButton" class="send-button" type="submit" disabled aria-label="Enviar mensagem">↑</button>
-        </form>
-        <p class="privacy-note">Suas mensagens são enviadas ao motor selecionado. O token fica apenas na memória desta sessão.</p>
-      </div>
-    </section>
-    <footer class="app-footer"><span class="footer-mark">J</span> IA-JARVES <span>·</span> Sempre evoluindo com você</footer>
-  </main>
-  <script src="./assets/js/config.js"></script>
-  <script src="./assets/js/solus-adapter.js"></script>
-  <script src="./assets/js/app.js"></script>
-</body>
-</html>
+    <div class="voice-orb-wrap"><div id="voiceOrb" class="voice-orb" aria-hidden="true"></div><p id="voiceStatus" class="voice-status">Toque no microfone para falar</p></div>
+    <div class="voice-composer">
+      <button id="voicePlusButton" class="composer-plus" type="button" aria-label="Mais opções">＋</button>
+      <input id="voicePrompt" type="text" placeholder="Perguntar..." autocomplete="off">
+      <button id="voiceMuteButton" class="voice-mic" type="button" aria-label="Falar">♩</button>
+      <button id="closeVoiceButton" class="voice-close" type="button" aria-label="Fechar conversa por voz">×</button>
+    </div>
+  </section>
+</main>
+<script src="./assets/js/config.js"></script><script src="./assets/js/solus-adapter.js"></script><script src="./assets/js/app.js"></script>
+</body></html>
