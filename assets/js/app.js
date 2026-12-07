@@ -43,7 +43,14 @@
     }catch(error){state.adapter=null;status(false,friendly(error));$("connectButton").disabled=false;}
   }
   async function ask(text,fromVoice=false){
-    const question=text.trim();if(!question||!state.adapter||state.busy)return;
+    const question=text.trim();if(!question||state.busy)return;
+    if(!state.adapter){
+      $("connectionPanel").hidden=false;
+      $("connectionMessage").textContent="Antes de conversar, conecte o IA-JARVES ao servidor local do Solus. Informe o Bearer Token do Solus e toque em Conectar. Sua mensagem foi preservada.";
+      if(fromVoice){$("voiceView").hidden=true;$("homeView").hidden=false;}
+      prompt.value=question;updateComposer();prompt.focus();
+      return;
+    }
     addMessage("user",question);state.history.push({role:"user",content:question});
     state.busy=true;
     const answerEl=addMessage("assistant","…");
@@ -92,7 +99,7 @@
   $("connectButton").addEventListener("click",connect);
   $("disconnectButton").addEventListener("click",()=>{state.adapter=null;$("token").value="";status(false,"Desconectado. O token foi removido da memória da sessão.");});
   $("newChatButton").addEventListener("click",()=>{state.history=[];messages.replaceChildren();$("welcomeActions").hidden=false;prompt.value="";updateComposer();});
-  $("chatForm").addEventListener("submit",event=>{event.preventDefault();const text=prompt.value;prompt.value="";updateComposer();ask(text,false);});
+  $("chatForm").addEventListener("submit",event=>{event.preventDefault();const text=prompt.value;if(!text.trim())return;if(!state.adapter){ask(text,false);return;}prompt.value="";updateComposer();ask(text,false);});
   prompt.addEventListener("input",updateComposer);
   prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("chatForm").requestSubmit();}});
   document.querySelectorAll("[data-prompt]").forEach(button=>button.addEventListener("click",()=>{prompt.value=button.dataset.prompt;updateComposer();prompt.focus();}));
