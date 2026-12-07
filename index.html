@@ -3,59 +3,63 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#090e15">
-  <meta name="description" content="IA-JARVES — assistente de inteligência artificial com motor local e motores online.">
+  <meta name="theme-color" content="#080d14">
+  <meta name="description" content="IA-JARVES — seu assistente de inteligência artificial.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./assets/css/app.css">
   <title>IA-JARVES</title>
 </head>
 <body>
-  <main class="shell">
-    <header class="topbar">
-      <div class="brand-mark" aria-hidden="true">J</div>
-      <div class="brand-copy"><strong>IA-JARVES</strong><span>Assistente inteligente</span></div>
-      <span id="connectionPill" class="pill offline">Desconectado</span>
+  <main class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-avatar" aria-hidden="true"><span>J</span><i></i></div>
+        <div class="brand-text"><strong>Jarves</strong><span id="headerStatus">Seu assistente pessoal</span></div>
+      </div>
+      <button id="settingsToggle" class="header-button" type="button" aria-expanded="false" aria-controls="connectionPanel" title="Configurar motor"><span aria-hidden="true">⚙</span></button>
     </header>
 
-    <section class="engine-card" aria-labelledby="engineTitle">
-      <div class="section-heading">
-        <div><p class="eyebrow">MOTOR ATIVO</p><h1 id="engineTitle">Solus · Gemma local</h1></div>
-        <span class="engine-dot" aria-hidden="true"></span>
-      </div>
-      <p class="muted">O Solus executa o modelo no seu Android. O IA-JARVES envia as perguntas para o servidor local.</p>
-      <label for="endpoint">Endereço da API local</label>
+    <section id="connectionPanel" class="connection-panel" hidden aria-label="Configuração do motor local">
+      <div class="panel-title"><div><p class="eyebrow">MOTOR LOCAL</p><h2>Conectar ao Solus</h2></div><span id="connectionPill" class="status-pill offline">Desconectado</span></div>
+      <p class="panel-description">O Solus executa o Gemma no seu celular. Esta configuração é feita uma vez por sessão.</p>
+      <label for="endpoint">Endereço local</label>
       <input id="endpoint" type="url" inputmode="url" value="http://127.0.0.1:11434/v1" autocomplete="off">
-      <label for="token">Token Bearer do Solus</label>
-      <input id="token" type="password" placeholder="Cole aqui o token local — não o envie no chat" autocomplete="off">
-      <div class="button-row">
-        <button id="connectButton" class="button primary" type="button">Conectar ao Solus</button>
-        <button id="disconnectButton" class="button secondary" type="button" disabled>Desconectar</button>
+      <label for="token">Token local do Solus</label>
+      <input id="token" type="password" placeholder="Token Bearer do servidor Solus" autocomplete="off">
+      <div class="connection-actions">
+        <button id="connectButton" class="primary-button" type="button">Conectar</button>
+        <button id="disconnectButton" class="quiet-button" type="button" disabled>Desconectar</button>
       </div>
-      <p id="connectionMessage" class="helper" role="status">Ative primeiro o servidor local no Solus. Mantenha a opção LAN desligada.</p>
+      <p id="connectionMessage" class="connection-message" role="status">Ative o servidor Local OpenAI-Compatible API no Solus. Mantenha LAN desligada.</p>
     </section>
 
-    <section class="conversation" aria-label="Conversa">
-      <div class="conversation-head"><div><p class="eyebrow">CONVERSA</p><h2>Vamos conversar</h2></div><button id="clearButton" class="icon-button" type="button" aria-label="Limpar conversa">Limpar</button></div>
-      <div id="messages" class="messages" aria-live="polite">
-        <article class="message assistant"><span class="message-role">JARVES</span><p>Olá! Primeiro conecte o Solus. Depois poderemos conversar com o Gemma instalado no seu celular.</p></article>
+    <section class="chat-area" aria-label="Conversa com Jarves">
+      <div id="welcome" class="welcome">
+        <div class="welcome-orb" aria-hidden="true"><span>J</span><b></b></div>
+        <p class="welcome-kicker">INTELIGÊNCIA QUE ACOMPANHA VOCÊ</p>
+        <h1>Olá! Eu sou o <em>Jarves.</em></h1>
+        <p class="welcome-copy">Estou aqui para conversar, explicar, criar ideias e ajudar no que você estiver construindo.</p>
+        <div class="suggestions" aria-label="Sugestões de conversa">
+          <button class="suggestion" type="button" data-prompt="Me ensine uma coisa interessante sobre tecnologia.">✦ <span>Me ensine algo novo</span></button>
+          <button class="suggestion" type="button" data-prompt="Ajude-me a planejar um aplicativo do zero.">⌘ <span>Vamos criar um aplicativo</span></button>
+          <button class="suggestion" type="button" data-prompt="Explique inteligência artificial de um jeito simples, com exemplos.">◎ <span>Explique uma ideia</span></button>
+          <button class="suggestion" type="button" data-prompt="Quero conversar. Faça uma pergunta interessante para começarmos.">☼ <span>Vamos conversar</span></button>
+        </div>
       </div>
-      <form id="chatForm" class="composer">
-        <label class="sr-only" for="prompt">Digite sua mensagem</label>
-        <textarea id="prompt" rows="2" placeholder="Escreva sua pergunta..." required></textarea>
-        <button id="sendButton" class="send-button" type="submit" disabled>Enviar</button>
-      </form>
-      <p class="helper">As mensagens são mantidas nesta tela durante a sessão. Não há sincronização com nuvem nesta versão.</p>
-    </section>
 
-    <section class="roadmap-card">
-      <p class="eyebrow">PRÓXIMA EVOLUÇÃO</p>
-      <h2>Dois caminhos, um só Jarves</h2>
-      <div class="roadmap-grid">
-        <div><span class="roadmap-number">A</span><strong>Solus conectado</strong><p>Integração local em validação no aparelho.</p></div>
-        <div><span class="roadmap-number">B</span><strong>Motor próprio</strong><p>Estudo de runtime Android com LiteRT-LM.</p></div>
+      <div id="messages" class="messages" aria-live="polite" aria-relevant="additions text"></div>
+
+      <div class="composer-wrap">
+        <div class="model-line"><span class="model-indicator"></span><span id="modelLabel">Gemma 3 270M</span><span class="model-source">via Solus local</span></div>
+        <form id="chatForm" class="composer">
+          <label class="sr-only" for="prompt">Mensagem para Jarves</label>
+          <textarea id="prompt" rows="1" placeholder="Pergunte qualquer coisa..." required></textarea>
+          <button id="sendButton" class="send-button" type="submit" disabled aria-label="Enviar mensagem">↑</button>
+        </form>
+        <p class="privacy-note">Suas mensagens são enviadas ao motor selecionado. O token fica apenas na memória desta sessão.</p>
       </div>
     </section>
-    <footer>IA-JARVES · Construído para funcionar com responsabilidade, privacidade e evolução gradual.</footer>
+    <footer class="app-footer"><span class="footer-mark">J</span> IA-JARVES <span>·</span> Sempre evoluindo com você</footer>
   </main>
   <script src="./assets/js/config.js"></script>
   <script src="./assets/js/solus-adapter.js"></script>
