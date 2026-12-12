@@ -5,7 +5,7 @@
 Desenvolver duas trilhas desde o início, mantendo-as desacopladas:
 
 - **Trilha A — Solus Bridge (primeira integração):** PWA conversa com o servidor HTTP local do Solus. O Solus continua sendo um aplicativo independente e executa o Gemma 3 270M já instalado.
-- **Trilha B — Jarves Native Engine (pesquisa e prova de conceito):** criar um aplicativo/serviço Android próprio em Kotlin com LiteRT-LM. Esse runtime carregará um modelo compatível baixado separadamente. Não reutilizar APK, código interno, pesos ou componentes do Solus.
+- **Trilha B — Jarves Native Engine (pesquisa e prova de conceito):** criar um APK Android próprio com Capacitor + plugin Kotlin e runtime llama.cpp via JNI para modelos GGUF. LiteRT-LM fica como alternativa futura para modelos .litertlm. Não reutilizar APK, código interno, pesos ou componentes do Solus.
 
 ## Trilha A — integração Solus
 
@@ -30,16 +30,17 @@ O adaptador declara `targetAddressSpace: "loopback"` no fetch, conforme a orient
 ## Trilha B — runtime independente
 
 Prova de conceito proposta:
-1. Criar projeto Android separado, em Kotlin, sem alterar Solus.
-2. Integrar LiteRT-LM para Android.
-3. Selecionar uma distribuição Gemma compatível com o runtime (não presumir que o arquivo usado pelo Solus seja intercambiável).
-4. Baixar o modelo no próprio aparelho, com consentimento e indicador de progresso.
-5. Armazenar pesos fora do Git e fora do APK; verificar espaço livre, checksum e licença.
-6. Implementar uma API local/ponte Android própria, com autenticação local e bind em loopback.
-7. Testar CPU/GPU e, se suportado, NPU no Moto G55; medir RAM, latência, temperatura e consumo de bateria.
-8. Só depois avaliar se o PWA chama o Solus Bridge ou o Jarves Native Engine.
+1. Empacotar o PWA existente em APK Android via Capacitor, sem redesenhar a interface.
+2. Criar plugin nativo Kotlin JarvesRuntimePlugin.
+3. Integrar llama.cpp via JNI para executar GGUF localmente; começar pelo SmolLM2 360M Instruct GGUF Q4_K_M já conhecido no projeto.
+4. Não presumir que modelos baixados pelo Solus sejam compatíveis com llama.cpp; validar formato, template e licença.
+5. Importar modelos com seletor Android, verificar espaço livre e checksum e armazenar no diretório privado do app, fora do APK e do Git.
+6. Chamar o runtime diretamente pela ponte Capacitor/JNI, sem servidor HTTP local, token Bearer, CORS ou porta de rede.
+7. Testar CPU ARM64 primeiro; avaliar GPU/NPU somente após benchmark no Moto G55.
+8. Manter LiteRT-LM como alternativa futura para modelos no formato .litertlm; não é intercambiável com GGUF.
+9. Medir RAM, latência, temperatura e bateria; só então decidir a configuração padrão.
 
-A documentação oficial do Google apresenta LiteRT-LM para Android e uma biblioteca Web. A via Android/Kotlin será a primeira candidata para independência do Solus. A biblioteca Web poderá ser avaliada em experimento separado, mas não será assumida como compatível com o aparelho antes dos testes.
+A documentação oficial do Capacitor permite plugins nativos Kotlin/Java acessíveis ao JavaScript; o llama.cpp documenta uma aplicação Android que carrega modelos GGUF locais. A integração inicial proposta é Capacitor + Kotlin + JNI + llama.cpp. LiteRT-LM permanece como alternativa para modelos .litertlm. Nenhuma aceleração GPU/NPU será presumida antes dos testes no aparelho.
 
 ## Seleção de motores futura
 
