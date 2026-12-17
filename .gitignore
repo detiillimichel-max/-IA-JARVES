@@ -1,0 +1,13 @@
+# Dependências Node
+node_modules/
+
+# Saída temporária da PWA empacotada
+www/
+
+# Projeto Android gerado pelo Capacitor na compilação
+android/
+
+# Saídas de compilação
+dist/
+build/
+.gradle/
