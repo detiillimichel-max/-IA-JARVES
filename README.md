@@ -1,37 +1,50 @@
 # IA-JARVES
 
-PWA de inteligência artificial com arquitetura híbrida: integração local com Solus/Gemma e trilha independente para um runtime Android próprio.
+PWA de inteligência artificial com interface web preservada e trilha independente para um runtime Android offline.
 
 ## Estado atual
 
-- Interface PWA inicial.
-- Adaptador HTTP para o servidor OpenAI-compatible do Solus.
-- Token local mantido apenas em memória durante a sessão.
-- Estrutura preparada para desenvolver um runtime Android independente com LiteRT-LM.
+- Interface PWA inicial publicada pelo GitHub Pages.
+- Integração Solus mantida como trilha antiga de testes, não como dependência do runtime final.
+- Arquitetura Android independente planejada com Capacitor + Kotlin + llama.cpp para modelos GGUF.
 - Nenhum peso de modelo, APK ou segredo é armazenado neste repositório.
 
-## Executar
+## PWA no GitHub Pages
 
-Publique a raiz deste repositório no GitHub Pages (HTTPS) ou sirva os arquivos por um servidor local. Abra o IA-JARVES, informe o token gerado pelo Solus e toque em **Conectar ao Solus**.
+A publicação web continua usando os arquivos da raiz do repositório. A preparação Android copia esses arquivos para `www/`, sem mover nem modificar a versão publicada.
 
-No Solus, ative o servidor Local OpenAI-Compatible API, mantenha LAN desativada e confirme a porta 11434. O endereço padrão do PWA é `http://127.0.0.1:11434/v1`.
+## Compilação Android
 
-> O navegador pode solicitar permissão de acesso à rede de loopback. A conexão deve partir do toque do usuário. A compatibilidade depende da versão do Chrome/Android e será validada no aparelho real.
+O projeto usa Capacitor 8.7.1. Para preparar e compilar localmente:
+
+```bash
+npm install
+npm run build:web
+npx cap add android
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+
+Também existe o workflow **Build Android APK** em GitHub Actions. Ele gera um APK de depuração e publica o arquivo como artefato da execução por 14 dias. O workflow gera a pasta `android/` durante a compilação; ela não é necessária no repositório nesta etapa.
+
+O APK desta etapa apenas empacota a interface atual. Ainda não contém o motor de IA nativo nem a ponte Kotlin.
 
 ## Estrutura
 
 - `index.html`: interface e acessibilidade.
-- `assets/css/app.css`: aparência responsiva.
-- `assets/js/config.js`: configurações não secretas.
-- `assets/js/solus-adapter.js`: comunicação com a API local.
-- `assets/js/app.js`: estado da tela, chat e eventos.
-- `manifest.webmanifest`: metadados de instalação PWA.
-- `sw.js`: cache somente do shell do aplicativo.
-- `docs/ARQUITETURA.md`: plano das duas trilhas.
+- `assets/css/app.css`: aparência responsiva, preservada nesta etapa.
+- `assets/js/`: lógica da interface e adaptadores existentes.
+- `manifest.webmanifest` e `sw.js`: instalação PWA e cache web.
+- `package.json`: dependências e comandos npm.
+- `capacitor.config.ts`: identidade do aplicativo e pasta web usada pelo Capacitor.
+- `scripts/copy-web.mjs`: copia a PWA para `www/` para o APK sem alterar a raiz.
+- `.github/workflows/android.yml`: compilação automática do APK de teste.
+- `docs/ARQUITETURA.md` e `docs/RUNTIME-ANDROID.md`: decisões técnicas do runtime offline.
 
 ## Segurança
 
-Nunca coloque tokens de Solus, Gemini, Groq, Qwen ou Hugging Face no código, no GitHub ou em arquivos públicos. O token do Solus é solicitado na tela e mantido somente na memória da aba. O servidor LAN do Solus deve permanecer desligado.
+Nunca coloque tokens de Solus, Gemini, Groq, Qwen ou Hugging Face no código, no GitHub ou em arquivos públicos. O servidor LAN do Solus deve permanecer desligado durante os testes da integração antiga.
 
 ## Licenças
 
