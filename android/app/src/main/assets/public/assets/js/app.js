@@ -39,7 +39,7 @@
         "RAM: "+gib(hw.ramAvailableBytes)+" disponível / "+gib(hw.ramTotalBytes)+" total",
         "Gráficos: OpenGL ES exigido pelo app "+(graphics.openGlesRequiredVersion||"?")+"; Vulkan "+(graphics.vulkanSupported?"detectado":"não anunciado"),
         "Temperatura: "+(thermal.supported?(thermal.status||"desconhecida"):"não suportada"),
-        "llama.cpp: "+(result.engineIntegrated?"integrado":"ainda não integrado")+"; modelo: "+(result.modelLoaded?"carregado":result.modelDownloaded?"baixado, aguardando carregar":"não baixado")
+        "llama.cpp: "+(result.engineIntegrated?"integrado":"ainda não integrado")+"; modelo: "+(result.modelLoaded?"carregado":result.modelDownloaded?"baixado, aguardando carregar":(result.modelBytes>0?"incompleto ("+Math.round(result.modelBytes/1048576)+" de 291 MB) — toque em baixar para continuar de onde parou":"não baixado"))
       ];
       output.textContent=details.join(" | ");
     }catch(error){
@@ -344,6 +344,7 @@
   (async()=>{ const pl=nativePlugin(); if(!pl)return; try{ const st=await pl.getStatus();
     if(st.modelLoaded){state.nativeReady=true;status(true,"IA offline pronta: Gemma 3 270M no aparelho");}
     else if(st.modelDownloaded){ $("modelProgress").textContent="Modelo já baixado. Carregando…"; await loadNativeModel(); }
+    else if(st.modelBytes>0) engineStatus("Modelo incompleto ("+Math.round(st.modelBytes/1048576)+" de 291 MB) — toque em ☰ para continuar o download");
     else engineStatus("Modelo offline não baixado — toque em ☰");
   }catch(_){engineStatus("Toque em ☰ para ver o motor");} })();
   if("serviceWorker"in navigator&&location.protocol!=="file:")window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));

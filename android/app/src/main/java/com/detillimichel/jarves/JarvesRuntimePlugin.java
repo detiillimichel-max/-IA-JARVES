@@ -81,7 +81,9 @@ public class JarvesRuntimePlugin extends Plugin {
         result.put("engineIntegrated", nativeRuntime != null);
         result.put("modelLoaded", modelLoaded);
         result.put("modelDownloaded", modelFile().exists() && modelFile().length() == MODEL_BYTES);
-        result.put("modelBytes", modelFile().exists() ? modelFile().length() : 0);
+        File partFile = new File(modelFile().getParent(), modelFile().getName() + ".part");
+        result.put("modelBytes", Math.max(modelFile().exists() ? modelFile().length() : 0,
+                partFile.exists() ? partFile.length() : 0));
         result.put("hardware", collectHardwareDiagnostics());
 
         if (nativeRuntime == null) {
@@ -115,6 +117,9 @@ public class JarvesRuntimePlugin extends Plugin {
             File dest = modelFile(); File part = new File(dest.getParent(), dest.getName() + ".part");
             try {
                 if (dest.exists() && dest.length() == MODEL_BYTES) { JSObject o=new JSObject(); o.put("downloaded",true); o.put("bytes",dest.length()); call.resolve(o); return; }
+                // Arquivo final incompleto vira .part para retomar o download.
+                if (dest.exists() && dest.length() < MODEL_BYTES && !part.exists()) dest.renameTo(part);
+                if (part.exists() && part.length() > MODEL_BYTES) part.delete();
                 HttpURLConnection c = (HttpURLConnection) new URL(MODEL_URL).openConnection();
                 c.setInstanceFollowRedirects(true); c.setConnectTimeout(30000); c.setReadTimeout(60000);
                 long have = part.exists() ? part.length() : 0;
