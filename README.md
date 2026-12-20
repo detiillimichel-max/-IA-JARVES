@@ -1,51 +1,65 @@
 # IA-JARVES
 
-PWA de inteligência artificial com interface web preservada e trilha independente para um runtime Android offline.
+PWA de inteligência artificial com interface web preservada e runtime Android offline em construção.
 
 ## Estado atual
 
-- Interface PWA inicial publicada pelo GitHub Pages.
-- Integração Solus mantida como trilha antiga de testes, não como dependência do runtime final.
-- Arquitetura Android independente planejada com Capacitor + Kotlin + llama.cpp para modelos GGUF.
-- Nenhum peso de modelo, APK ou segredo é armazenado neste repositório.
+- Interface PWA publicada pelo GitHub Pages.
+- Capacitor 8.7.1 empacota a interface para Android.
+- Estrutura Android nativa persistida no repositório pela automação **Persist Android Native Project**.
+- CMake + Android NDK preparados para compilar a biblioteca C++ em `arm64-v8a`.
+- O código C++ atual é somente um scaffold de validação; ainda não é o motor de inferência.
+- Próxima integração: JNI/Kotlin + llama.cpp + modelos GGUF.
+- Solus permanece independente e não será dependência obrigatória do runtime final.
 
 ## PWA no GitHub Pages
 
 A publicação web continua usando os arquivos da raiz do repositório. A preparação Android copia esses arquivos para `www/`, sem mover nem modificar a versão publicada.
 
+## Preparação inicial do Android
+
+O workflow **Persist Android Native Project** é executado manualmente uma vez para:
+
+1. gerar a plataforma Android do Capacitor;
+2. configurar CMake e NDK para `arm64-v8a`;
+3. compilar o scaffold nativo;
+4. gravar a pasta `android/` na branch `main`;
+5. publicar um APK de validação como artefato.
+
+Depois que a pasta `android/` estiver persistida, o workflow **Build Android APK** apenas sincroniza a PWA e compila o projeto existente. Ele não executa novamente `npx cap add android`.
+
 ## Compilação Android
 
-O projeto usa Capacitor 8.7.1. Para preparar e compilar localmente:
+Requisitos de desenvolvimento: Node.js 22, Java 21, Android SDK, Android NDK 27.2.12479018 e CMake 3.22.1.
+
+Comandos locais, depois da primeira geração:
 
 ```bash
 npm install
 npm run build:web
-npx cap add android
+sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
 npx cap sync android
 cd android
 ./gradlew assembleDebug
 ```
 
-Também existe o workflow **Build Android APK** em GitHub Actions. Ele gera um APK de depuração e publica o arquivo como artefato da execução por 14 dias. O workflow gera a pasta `android/` durante a compilação; ela não é necessária no repositório nesta etapa.
+## Estrutura principal
 
-O APK desta etapa apenas empacota a interface atual. Ainda não contém o motor de IA nativo nem a ponte Kotlin.
+- `index.html`: interface web.
+- `assets/css/app.css`: aparência da PWA; não alterar nesta etapa.
+- `assets/js/`: lógica da interface e adaptadores.
+- `manifest.webmanifest` e `sw.js`: instalação e cache da PWA.
+- `capacitor.config.ts`: identidade e configuração do Capacitor.
+- `scripts/copy-web.mjs`: copia a PWA para `www/`.
+- `scripts/prepare-android-native.mjs`: adiciona a configuração CMake/NDK ao projeto Android gerado.
+- `android/`: projeto Android nativo persistente, Gradle, Kotlin/Java, CMake e código C++.
+- `android/app/src/main/cpp/CMakeLists.txt`: define a biblioteca nativa.
+- `android/app/src/main/cpp/native-lib.cpp`: função JNI de teste, ainda sem inferência de IA.
+- `.github/workflows/persist-android.yml`: geração inicial e commit da plataforma Android.
+- `.github/workflows/android.yml`: sincronização e compilação contínua do APK.
 
-## Estrutura
+## Segurança e distribuição
 
-- `index.html`: interface e acessibilidade.
-- `assets/css/app.css`: aparência responsiva, preservada nesta etapa.
-- `assets/js/`: lógica da interface e adaptadores existentes.
-- `manifest.webmanifest` e `sw.js`: instalação PWA e cache web.
-- `package.json`: dependências e comandos npm.
-- `capacitor.config.ts`: identidade do aplicativo e pasta web usada pelo Capacitor.
-- `scripts/copy-web.mjs`: copia a PWA para `www/` para o APK sem alterar a raiz.
-- `.github/workflows/android.yml`: compilação automática do APK de teste.
-- `docs/ARQUITETURA.md` e `docs/RUNTIME-ANDROID.md`: decisões técnicas do runtime offline.
+Não colocar tokens, chaves privadas, pesos GGUF ou arquivos pessoais no repositório. Modelos serão importados pelo usuário para o armazenamento privado do aplicativo. Antes de distribuir o app, verificar licenças do runtime e de cada modelo.
 
-## Segurança
-
-Nunca coloque tokens de Solus, Gemini, Groq, Qwen ou Hugging Face no código, no GitHub ou em arquivos públicos. O servidor LAN do Solus deve permanecer desligado durante os testes da integração antiga.
-
-## Licenças
-
-O IA-JARVES não redistribui Solus, Gemma nem outros modelos. Consulte as licenças e condições oficiais de cada runtime e modelo antes de distribuir qualquer componente.
+O APK atual é de depuração. A assinatura de lançamento será tratada separadamente.
