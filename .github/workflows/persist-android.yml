@@ -1,0 +1,70 @@
+name: Persist Android Native Project
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-android:
+    name: Generate and persist Capacitor Android project
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+
+      - name: Preparar PWA
+        run: npm run build:web
+
+      - name: Gerar plataforma Android uma única vez
+        run: npx cap add android
+
+      - name: Preparar estrutura CMake e NDK
+        run: node scripts/prepare-android-native.mjs
+
+      - name: Instalar NDK e CMake
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Sincronizar Capacitor
+        run: npx cap sync android
+
+      - name: Validar compilação nativa arm64
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Persistir projeto Android na main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android
+          git commit -m "Persist Android project with CMake and NDK scaffold"
+          git push origin HEAD:main
+
+      - name: Publicar APK de validação
+        uses: actions/upload-artifact@v4
+        with:
+          name: IA-JARVES-native-scaffold-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
