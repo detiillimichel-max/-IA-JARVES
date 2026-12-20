@@ -13,6 +13,7 @@ on:
       - 'package.json'
       - 'capacitor.config.ts'
       - 'scripts/**'
+      - 'android/**'
       - '.github/workflows/android.yml'
 
 permissions:
@@ -45,10 +46,12 @@ jobs:
       - name: Preparar arquivos web
         run: npm run build:web
 
-      - name: Gerar projeto Android Capacitor
-        run: npx cap add android
+      - name: Instalar NDK e CMake
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
 
-      - name: Sincronizar aplicação
+      - name: Sincronizar aplicação Android persistida
         run: npx cap sync android
 
       - name: Compilar APK de teste
