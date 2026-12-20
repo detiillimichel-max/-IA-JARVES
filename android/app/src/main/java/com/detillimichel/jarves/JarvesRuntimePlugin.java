@@ -15,6 +15,15 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.io.FileReader;
 import java.io.IOException;
 import java.util.regex.Matcher;
@@ -24,6 +33,11 @@ import java.util.regex.Pattern;
 @CapacitorPlugin(name = "JarvesRuntime")
 public class JarvesRuntimePlugin extends Plugin {
     private NativeRuntime nativeRuntime;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private volatile boolean modelLoaded = false;
+    static final String MODEL_URL = "https://huggingface.co/ggml-org/gemma-3-270m-it-GGUF/resolve/main/gemma-3-270m-it-Q8_0.gguf";
+    static final long MODEL_BYTES = 291545600L;
+    private File modelFile() { File d = new File(getContext().getFilesDir(), "models"); d.mkdirs(); return new File(d, "gemma-3-270m-it-Q8_0.gguf"); }
 
     @Override
     public void load() {
@@ -40,8 +54,10 @@ public class JarvesRuntimePlugin extends Plugin {
         result.put("platform", "android");
         result.put("abi", Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "unknown");
         result.put("plannedEngine", "llama.cpp");
-        result.put("engineIntegrated", false);
-        result.put("modelLoaded", false);
+        result.put("engineIntegrated", nativeRuntime != null);
+        result.put("modelLoaded", modelLoaded);
+        result.put("modelDownloaded", modelFile().exists() && modelFile().length() == MODEL_BYTES);
+        result.put("modelBytes", modelFile().exists() ? modelFile().length() : 0);
         result.put("hardware", collectHardwareDiagnostics());
 
         if (nativeRuntime == null) {
@@ -56,7 +72,7 @@ public class JarvesRuntimePlugin extends Plugin {
         try {
             result.put("available", true);
             result.put("nativeLibraryLoaded", true);
-            result.put("state", "scaffold_ready");
+            result.put("state", modelLoaded ? "ready" : (modelFile().exists() && modelFile().length() == MODEL_BYTES ? "model_downloaded" : "model_missing"));
             result.put("message", nativeRuntime.nativeScaffoldStatus());
             call.resolve(result);
         } catch (UnsatisfiedLinkError error) {
@@ -67,6 +83,64 @@ public class JarvesRuntimePlugin extends Plugin {
             call.resolve(result);
         }
     }
+
+
+    @PluginMethod
+    public void downloadModel(PluginCall call) {
+        executor.execute(() -> {
+            File dest = modelFile(); File part = new File(dest.getParent(), dest.getName() + ".part");
+            try {
+                if (dest.exists() && dest.length() == MODEL_BYTES) { JSObject o=new JSObject(); o.put("downloaded",true); o.put("bytes",dest.length()); call.resolve(o); return; }
+                HttpURLConnection c = (HttpURLConnection) new URL(MODEL_URL).openConnection();
+                c.setInstanceFollowRedirects(true); c.setConnectTimeout(30000); c.setReadTimeout(60000);
+                long have = part.exists() ? part.length() : 0;
+                if (have > 0) c.setRequestProperty("Range", "bytes=" + have + "-");
+                int code = c.getResponseCode();
+                boolean append = code == 206 && have > 0;
+                if (!append) have = 0;
+                if (code != 200 && code != 206) throw new IOException("HTTP " + code);
+                long done = have; long last = 0;
+                try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part, append)) {
+                    byte[] buf = new byte[65536]; int n;
+                    while ((n = in.read(buf)) > 0) { out.write(buf,0,n); done += n;
+                        if (done - last > 1048576) { last = done; JSObject ev=new JSObject(); ev.put("bytes",done); ev.put("total",MODEL_BYTES); ev.put("percent", (int)(done*100/MODEL_BYTES)); notifyListeners("modelProgress", ev); } }
+                }
+                if (part.length() != MODEL_BYTES) throw new IOException("Tamanho inesperado: " + part.length());
+                if (dest.exists()) dest.delete();
+                if (!part.renameTo(dest)) throw new IOException("Nao foi possivel finalizar o modelo");
+                JSObject o=new JSObject(); o.put("downloaded",true); o.put("bytes",dest.length()); call.resolve(o);
+            } catch (Exception e) { call.reject("Falha ao baixar modelo: " + e.getMessage()); }
+        });
+    }
+    @PluginMethod
+    public void loadModel(PluginCall call) {
+        executor.execute(() -> {
+            try {
+                if (nativeRuntime == null) { call.reject("Biblioteca nativa indisponivel"); return; }
+                File f = modelFile();
+                if (!f.exists() || f.length() != MODEL_BYTES) { call.reject("Modelo ainda nao baixado"); return; }
+                int threads = Math.max(2, Math.min(6, Runtime.getRuntime().availableProcessors()));
+                boolean ok = nativeRuntime.nativeLoadModel(f.getAbsolutePath(), threads);
+                modelLoaded = ok;
+                if (!ok) { call.reject("llama.cpp nao conseguiu carregar o GGUF"); return; }
+                JSObject o=new JSObject(); o.put("loaded",true); o.put("model","Gemma 3 270M Q8_0"); call.resolve(o);
+            } catch (Exception e) { call.reject("Erro ao carregar modelo: " + e.getMessage()); }
+        });
+    }
+    @PluginMethod
+    public void generate(PluginCall call) {
+        String prompt = call.getString("prompt", "");
+        int max = call.getInt("maxTokens", 256);
+        executor.execute(() -> {
+            try {
+                if (!modelLoaded) { call.reject("Modelo nao carregado"); return; }
+                String text = nativeRuntime.nativeGenerate(prompt, max);
+                JSObject o=new JSObject(); o.put("text", text == null ? "" : text.trim()); call.resolve(o);
+            } catch (Exception e) { call.reject("Erro de geracao: " + e.getMessage()); }
+        });
+    }
+    @PluginMethod public void cancel(PluginCall call) { if (nativeRuntime != null) nativeRuntime.nativeCancel(); call.resolve(); }
+    @PluginMethod public void unloadModel(PluginCall call) { executor.execute(() -> { if (nativeRuntime != null) nativeRuntime.nativeUnloadModel(); modelLoaded=false; call.resolve(); }); }
 
     private JSObject collectHardwareDiagnostics() {
         JSObject hardware = new JSObject();

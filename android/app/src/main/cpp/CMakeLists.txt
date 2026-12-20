@@ -1,9 +1,18 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(jarves_native LANGUAGES C CXX)
-
+include(FetchContent)
+# llama.cpp fixado (nao branch movel). Baixado so no build; nenhum peso no repo.
+set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(LLAMA_CURL OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(llama_cpp
+  URL https://github.com/ggml-org/llama.cpp/archive/refs/tags/b6139.tar.gz)
+FetchContent_MakeAvailable(llama_cpp)
 add_library(jarves_native SHARED native-lib.cpp)
-
 find_library(android-log log)
-
 target_compile_features(jarves_native PRIVATE cxx_std_17)
-target_link_libraries(jarves_native PRIVATE ${android-log})
+target_link_options(jarves_native PRIVATE "-Wl,-z,max-page-size=16384")
+target_link_libraries(jarves_native PRIVATE llama ${android-log})

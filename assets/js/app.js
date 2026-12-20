@@ -1,6 +1,7 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const state = {adapter:null,connected:false,history:[],busy:false,recognition:null,listening:false};
+  const state = {adapter:null,connected:false,history:[],busy:false,recognition:null,listening:false,nativeReady:false};
+  const nativePlugin=()=>window.Capacitor?.Plugins?.JarvesRuntime;
   const messages = $("messages"), prompt = $("prompt");
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -73,8 +74,8 @@
     }catch(error){state.adapter=null;status(false,friendly(error));$("connectButton").disabled=false;}
   }
   async function ask(text,fromVoice=false){
-    const question=text.trim();if(!question||state.busy)return;
-    if(!state.adapter){
+    const question=text.trim();if(!question)return;if(state.busy){prompt.value=question;updateComposer();return;}
+    if(!state.adapter && !state.nativeReady){
       $("connectionPanel").hidden=false;
       $("connectionMessage").textContent="Antes de conversar, conecte o IA-JARVES ao servidor local do Solus. Informe o Bearer Token do Solus e toque em Conectar. Sua mensagem foi preservada.";
       if(fromVoice){$("voiceView").hidden=true;$("homeView").hidden=false;}
@@ -86,8 +87,15 @@
     const answerEl=addMessage("assistant","…");
     if(fromVoice)$("voiceStatus").textContent="Pensando…";
     try{
-      const result=await state.adapter.chat(state.history);
-      const answer=result.choices?.[0]?.message?.content;
+      let answer;
+      if(state.nativeReady){
+        const hist=state.history.slice(-8).map(m=>"<start_of_turn>"+(m.role==="assistant"?"model":"user")+"\n"+m.content+"<end_of_turn>\n").join("");
+        const result=await nativePlugin().generate({prompt:"<bos>\n"+hist+"<start_of_turn>model\n",maxTokens:256});
+        answer=result.text;
+      } else {
+        const result=await state.adapter.chat(state.history.slice(-12));
+        answer=result.choices?.[0]?.message?.content;
+      }
       if(typeof answer!=="string"||!answer.trim())throw new Error("O motor não retornou texto.");
       answerEl.textContent=answer;state.history.push({role:"assistant",content:answer});
       if(fromVoice){$("voiceStatus").textContent="Resposta pronta";speak(answer);}
@@ -107,7 +115,8 @@
     $("voiceMuteButton").classList.remove("active");
     $("voiceOrb").classList.remove("listening");
   }
-  function startListening(target){
+  async function ensureMic(){ try{ if(navigator.mediaDevices?.getUserMedia){ const st=await navigator.mediaDevices.getUserMedia({audio:true}); st.getTracks().forEach(t=>t.stop()); } return true; }catch(_){ $("voiceStatus").textContent="Permita o acesso ao microfone nas configuracoes do app."; return false; } }
+  async function startListening(target){ if(!(await ensureMic()))return;
     if(!SpeechRecognition){$("voiceStatus").textContent="Reconhecimento de voz não disponível neste navegador.";return;}
     if(state.listening){stopListening();return;}
     const recognition=new SpeechRecognition();state.recognition=recognition;
@@ -140,6 +149,20 @@
   $("voicePrompt").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();const text=$("voicePrompt").value;$("voicePrompt").value="";ask(text,true);}});
   $("voicePlusButton").addEventListener("click",()=>$("voicePrompt").focus());
   $("plusButton").addEventListener("click",()=>{prompt.focus();});
+  $("downloadModelButton")?.addEventListener("click",async()=>{ const pl=nativePlugin(); if(!pl){$("modelProgress").textContent="Download do modelo funciona dentro do APK.";return;}
+    $("downloadModelButton").disabled=true; $("modelProgress").textContent="Baixando Gemma 3 270M (291 MB)…";
+    try{ await pl.addListener?.("modelProgress",e=>{$("modelProgress").textContent="Baixando… "+(e.percent||0)+"%";});
+      await pl.downloadModel(); $("modelProgress").textContent="Modelo baixado. Tocando em Carregar modelo…"; await loadNativeModel();
+    }catch(e){ $("modelProgress").textContent="Falha no download: "+(e.message||e)+". Toque de novo para continuar de onde parou."; }
+    finally{ $("downloadModelButton").disabled=false; } });
+  async function loadNativeModel(){ const pl=nativePlugin(); if(!pl)return;
+    $("modelProgress").textContent="Carregando modelo na memoria…";
+    try{ await pl.loadModel(); state.nativeReady=true; status(true,"IA offline pronta: Gemma 3 270M no aparelho"); $("modelLabel").textContent="Gemma 3 270M (offline)"; $("modelProgress").textContent="Pronto. Pode desligar a internet e conversar."; $("connectionPanel").hidden=true; }
+    catch(e){ $("modelProgress").textContent="Nao carregou: "+(e.message||e); } }
+  $("loadModelButton")?.addEventListener("click",loadNativeModel);
   updateComposer();
+  (async()=>{ const pl=nativePlugin(); if(!pl)return; try{ const st=await pl.getStatus();
+    if(st.modelDownloaded){ $("modelProgress").textContent="Modelo ja baixado. Carregando…"; await loadNativeModel(); }
+  }catch(_){} })();
   if("serviceWorker"in navigator&&location.protocol!=="file:")window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 })();
