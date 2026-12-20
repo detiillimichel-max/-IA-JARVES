@@ -212,15 +212,12 @@ public class JarvesRuntimePlugin extends Plugin {
     private JSObject collectGraphicsFeatures() {
         JSObject graphics = new JSObject();
         PackageManager packageManager = getContext().getPackageManager();
-        try {
-            ApplicationInfo appInfo = packageManager.getApplicationInfo(getContext().getPackageName(), 0);
-            int gles = appInfo.reqGlEsVersion;
-            graphics.put("openGlesRequiredVersion", gles == 0
-                    ? "não declarada"
-                    : (gles >> 16) + "." + (gles & 0xffff));
-        } catch (PackageManager.NameNotFoundException error) {
-            graphics.put("openGlesRequiredVersion", "indisponível");
-        }
+        ActivityManager am = (ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE);
+        int gles = am != null && am.getDeviceConfigurationInfo() != null
+                ? am.getDeviceConfigurationInfo().reqGlEsVersion : 0;
+        graphics.put("openGlesRequiredVersion", gles == 0
+                ? "não declarada"
+                : (gles >> 16) + "." + (gles & 0xffff));
 
         boolean vulkanLevel = false;
         boolean vulkanVersion = false;
