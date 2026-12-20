@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">IA-JARVES</string>
+    <string name="title_activity_main">IA-JARVES</string>
+    <string name="package_name">com.detillimichel.jarves</string>
+    <string name="custom_url_scheme">com.detillimichel.jarves</string>
+</resources>
