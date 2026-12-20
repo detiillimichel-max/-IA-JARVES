@@ -46,10 +46,13 @@ jobs:
       - name: Preparar arquivos web
         run: npm run build:web
 
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Instalar NDK e CMake
         run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+          sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1"
+          yes | sdkmanager --licenses
 
       - name: Sincronizar aplicação Android persistida
         run: npx cap sync android
