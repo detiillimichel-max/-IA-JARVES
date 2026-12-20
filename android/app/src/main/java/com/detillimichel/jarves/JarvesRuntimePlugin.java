@@ -67,7 +67,7 @@ public class JarvesRuntimePlugin extends Plugin {
         try {
             tts = new TextToSpeech(getContext(), status -> {
                 ttsReady = status == TextToSpeech.SUCCESS;
-                if (ttsReady && tts != null) tts.setLanguage(new Locale("pt", "BR"));
+                if (ttsReady && tts != null) aplicarVozPtBr();
             });
         } catch (Exception ignored) { tts = null; }
     }
@@ -274,11 +274,28 @@ public class JarvesRuntimePlugin extends Plugin {
         });
     }
 
+    private void aplicarVozPtBr() {
+        if (tts == null) return;
+        Locale ptBr = new Locale("pt", "BR");
+        int r = tts.setLanguage(ptBr);
+        try {
+            if (tts.getVoices() != null) {
+                for (android.speech.tts.Voice v : tts.getVoices()) {
+                    if (v.getLocale() != null && "pt".equalsIgnoreCase(v.getLocale().getLanguage())
+                            && "BR".equalsIgnoreCase(v.getLocale().getCountry())) {
+                        tts.setVoice(v);
+                        break;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
     @PluginMethod
     public void speak(PluginCall call) {
         String text = call.getString("text", "");
         if (tts == null || !ttsReady) { call.reject("Voz de leitura não disponível neste aparelho."); return; }
-        tts.setLanguage(new Locale("pt", "BR"));
+        aplicarVozPtBr();
         int r = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarves-answer");
         if (r == TextToSpeech.ERROR) call.reject("Não foi possível falar a resposta.");
         else call.resolve();

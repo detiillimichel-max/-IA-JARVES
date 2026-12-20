@@ -124,11 +124,12 @@
       let answer;
       if(state.nativeReady){
         await ensureStreamListener();
-        const hist=state.history.slice(-8).map(m=>"<start_of_turn>"+(m.role==="assistant"?"model":"user")+"\n"+m.content+"<end_of_turn>\n").join("");
-        const result=await nativePlugin().generate({prompt:"<bos>\n"+hist+"<start_of_turn>model\n",maxTokens:256,requestId:state.currentRequestId});
+        const sistema="<start_of_turn>user\nVocê é o IA-JARVES, assistente do Michel. Responda SEMPRE somente em português brasileiro, com frases simples e diretas. Nunca responda em inglês, mesmo se a pergunta tiver palavras em inglês. Se não souber, diga em português que não sabe.<end_of_turn>\n<start_of_turn>model\nEntendido. Vou responder sempre em português brasileiro.<end_of_turn>\n";
+        const hist=state.history.slice(-8).map((m,i,arr)=>"<start_of_turn>"+(m.role==="assistant"?"model":"user")+"\n"+m.content+(m.role==="user"&&i===arr.length-1?"\n\nResponda somente em português brasileiro. Não use inglês.":"")+"<end_of_turn>\n").join("");
+        const result=await nativePlugin().generate({prompt:"<bos>\n"+sistema+hist+"<start_of_turn>model\n",maxTokens:256,requestId:state.currentRequestId});
         answer=(result.text||state.streamedText||"").trim();
       } else {
-        const result=await state.adapter.chat(state.history.slice(-12));
+        const result=await state.adapter.chat([{role:"system",content:"Você é o IA-JARVES. Responda sempre somente em português brasileiro, simples e direto. Nunca responda em inglês."},...state.history.slice(-12)]);
         answer=result.choices?.[0]?.message?.content;
       }
       if(state.cancelled){ answerEl.textContent=(state.streamedText.trim()||"Resposta interrompida."); if(state.streamedText.trim())state.history.push({role:"assistant",content:state.streamedText.trim()}); }
@@ -183,7 +184,7 @@
     if(!("speechSynthesis" in window)){$("voiceStatus").textContent="Resposta pronta (sem voz neste aparelho)";return;}
     speechSynthesis.cancel();
     const utterance=new SpeechSynthesisUtterance(text);
-    utterance.lang="pt-BR";utterance.rate=1;utterance.pitch=1;
+    utterance.lang="pt-BR";utterance.rate=1;utterance.pitch=1;const vozPt=speechSynthesis.getVoices().find(v=>/^pt[-_]BR/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^pt/i.test(v.lang));if(vozPt)utterance.voice=vozPt;
     speechSynthesis.speak(utterance);
   }
   const MIC_ICON='<svg class="lucide-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>';
