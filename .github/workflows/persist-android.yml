@@ -58,7 +58,14 @@ jobs:
             exit 1
           fi
           echo "Usando SDK Manager: $SDKMANAGER"
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses
+          sdkmanager_status=${PIPESTATUS[1]}
+          set -o pipefail
+          if [ "$sdkmanager_status" -ne 0 ]; then
+            echo "sdkmanager --licenses falhou com código $sdkmanager_status"
+            exit "$sdkmanager_status"
+          fi
           "$SDKMANAGER" --install "ndk;27.2.12479018" "cmake;3.22.1"
 
       - name: Sincronizar Capacitor
