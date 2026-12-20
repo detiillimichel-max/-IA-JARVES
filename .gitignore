@@ -4,10 +4,16 @@ node_modules/
 # Saída temporária da PWA empacotada
 www/
 
-# Projeto Android gerado pelo Capacitor na compilação
-android/
+# Saídas de compilação Android
+android/.gradle/
+android/.idea/
+android/local.properties
+android/**/build/
+android/captures/
+android/.externalNativeBuild/
+android/.cxx/
 
-# Saídas de compilação
+# Saídas gerais
 dist/
 build/
 .gradle/
