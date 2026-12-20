@@ -38,7 +38,7 @@
         <button id="plusButton" class="composer-plus" type="button" aria-label="Mais opções">＋</button>
         <label class="sr-only" for="prompt">Mensagem</label>
         <textarea id="prompt" rows="1" placeholder="Perguntar..." required></textarea>
-        <button id="micButton" class="composer-mic" type="button" aria-label="Ditado por voz">🎙</button>
+        <button id="micButton" class="composer-mic" type="button" aria-label="Ditado por voz"><svg class="lucide-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></button>
         <button id="voiceButton" class="voice-button" type="button" aria-label="Abrir conversa por voz"><span class="voice-bars"><i></i><i></i><i></i><i></i><i></i></span></button>
         <button id="sendButton" class="send-button" type="submit" aria-label="Enviar" hidden>↑</button>
         <button id="stopButton" class="stop-button" type="button" aria-label="Parar resposta" hidden>■</button>
@@ -51,12 +51,12 @@
       <button id="voiceMenuButton" class="round-control" type="button" aria-label="Menu">☰</button>
       <button id="voiceSettingsButton" class="round-control" type="button" aria-label="Configurações de voz">☷</button>
     </header>
-    <div class="voice-orb-wrap"><button id="voiceOrb" class="voice-orb" type="button" aria-label="Tocar para falar"></button><p id="voiceStatus" class="voice-status">Toque no microfone 🎙 ou na bola azul para falar</p><p id="voiceTranscript" class="voice-transcript" aria-live="polite"></p></div>
+    <div class="voice-orb-wrap"><button id="voiceOrb" class="voice-orb" type="button" aria-label="Tocar para falar"></button><p id="voiceStatus" class="voice-status">Toque no microfone ou na bola azul para falar</p><p id="voiceTranscript" class="voice-transcript" aria-live="polite"></p></div>
     <div class="voice-composer">
       <button id="voicePlusButton" class="composer-plus" type="button" aria-label="Mais opções">＋</button>
       <input id="voicePrompt" type="text" placeholder="Perguntar..." autocomplete="off">
       <button id="voiceSendButton" class="voice-send" type="button" aria-label="Enviar texto">↑</button>
-      <button id="voiceMuteButton" class="voice-mic" type="button" aria-label="Falar">🎙</button>
+      <button id="voiceMuteButton" class="voice-mic" type="button" aria-label="Falar"><svg class="lucide-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></button>
       <button id="closeVoiceButton" class="voice-close" type="button" aria-label="Fechar conversa por voz">×</button>
     </div>
   </section>

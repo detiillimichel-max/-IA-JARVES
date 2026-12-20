@@ -186,11 +186,13 @@
     utterance.lang="pt-BR";utterance.rate=1;utterance.pitch=1;
     speechSynthesis.speak(utterance);
   }
+  const MIC_ICON='<svg class="lucide-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>';
+  const STOP_ICON='<svg class="lucide-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>';
   function setListeningUI(on){
     state.listening=on;
     $("voiceMuteButton").classList.toggle("active",on);
     $("voiceOrb").classList.toggle("listening",on);
-    $("voiceMuteButton").textContent=on?"■":"🎙";
+    $("voiceMuteButton").innerHTML=on?STOP_ICON:MIC_ICON;
     $("voiceMuteButton").setAttribute("aria-label",on?"Parar de ouvir":"Falar");
   }
   function stopListening(){
@@ -282,7 +284,7 @@
   prompt.addEventListener("input",updateComposer);
   prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("chatForm").requestSubmit();}});
   document.querySelectorAll("[data-prompt]").forEach(button=>button.addEventListener("click",()=>ask(button.dataset.prompt,false)));
-  $("voiceButton").addEventListener("click",()=>{$("homeView").hidden=true;$("voiceView").hidden=false;$("voiceStatus").textContent="Toque no microfone 🎙 ou na bola azul para falar";});
+  $("voiceButton").addEventListener("click",()=>{$("homeView").hidden=true;$("voiceView").hidden=false;$("voiceStatus").textContent="Toque no microfone ou na bola azul para falar";});
   $("closeVoiceButton").addEventListener("click",()=>{stopListening();const pl=nativePlugin();if(pl?.stopSpeak)pl.stopSpeak().catch(()=>{});if("speechSynthesis"in window)speechSynthesis.cancel();$("voiceView").hidden=true;$("homeView").hidden=false;});
   $("voiceMuteButton").addEventListener("click",()=>startListening("voice"));
   $("voiceOrb").addEventListener("click",()=>startListening("voice"));

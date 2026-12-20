@@ -6,3 +6,4 @@
 .voice-transcript{max-width:88%;margin:14px auto 0;color:#f5f5f5;font-size:18px;line-height:1.45;text-align:center;min-height:26px}
 .voice-send{width:62px;height:62px;flex:none;border:0;border-radius:50%;background:#315efb;color:#fff;font-size:25px}
 .voice-mic{font-size:27px}
+.composer-mic,.voice-mic{display:grid;place-items:center}.lucide-icon{width:24px;height:24px;display:block;flex:none}.voice-mic .lucide-icon{width:27px;height:27px}
