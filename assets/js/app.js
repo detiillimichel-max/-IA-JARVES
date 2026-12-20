@@ -24,11 +24,20 @@
     try{
       const result=await plugin.getStatus();
       const abi=result.abi||"ABI desconhecida";
-      if(result.state==="scaffold_ready"){
-        output.textContent="Runtime Android: JNI carregado ("+abi+"). Estrutura de teste pronta; llama.cpp ainda não integrado e nenhum modelo carregado.";
-      }else{
-        output.textContent="Runtime Android: "+(result.message||result.state||"estado desconhecido")+" ("+abi+").";
-      }
+      const hw=result.hardware||{};
+      const graphics=hw.graphics||{};
+      const thermal=hw.thermal||{};
+      const gib=value=>typeof value==="number"?(value/1073741824).toFixed(2)+" GB":"não informado";
+      const details=[
+        "JNI: "+(result.nativeLibraryLoaded?"carregado":"indisponível")+" ("+abi+").",
+        "Aparelho: "+[hw.manufacturer,hw.deviceModel].filter(Boolean).join(" ")+"; SoC: "+(hw.socModel||hw.hardware||"não informado"),
+        "CPU: "+(hw.cpuCores||"?")+" núcleos; "+(hw.architecture||abi)+"; Android "+(hw.androidVersion||"?")+" (API "+(hw.sdkInt||"?")+")",
+        "RAM: "+gib(hw.ramAvailableBytes)+" disponível / "+gib(hw.ramTotalBytes)+" total",
+        "Gráficos: OpenGL ES exigido pelo app "+(graphics.openGlesRequiredVersion||"?")+"; Vulkan "+(graphics.vulkanSupported?"detectado":"não anunciado"),
+        "Temperatura: "+(thermal.supported?(thermal.status||"desconhecida"):"não suportada"),
+        "llama.cpp: "+(result.engineIntegrated?"integrado":"ainda não integrado")+"; modelo: "+(result.modelLoaded?"carregado":"não carregado")
+      ];
+      output.textContent=details.join(" | ");
     }catch(error){
       output.textContent="Runtime Android: não foi possível consultar a ponte nativa ("+(error?.message||"erro") +").";
     }
