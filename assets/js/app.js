@@ -12,6 +12,27 @@
     $("connectButton").disabled=connected;
     $("disconnectButton").disabled=!connected;
   }
+  async function refreshNativeRuntimeStatus(){
+    const output=$("nativeRuntimeStatus");
+    if(!output)return;
+    const plugin=window.Capacitor?.Plugins?.JarvesRuntime;
+    if(!plugin||typeof plugin.getStatus!=="function"){
+      output.textContent="Runtime Android: ponte nativa disponível somente no APK; esta sessão parece ser o PWA do navegador.";
+      return;
+    }
+    output.textContent="Runtime Android: verificando biblioteca nativa…";
+    try{
+      const result=await plugin.getStatus();
+      const abi=result.abi||"ABI desconhecida";
+      if(result.state==="scaffold_ready"){
+        output.textContent="Runtime Android: JNI carregado ("+abi+"). Estrutura de teste pronta; llama.cpp ainda não integrado e nenhum modelo carregado.";
+      }else{
+        output.textContent="Runtime Android: "+(result.message||result.state||"estado desconhecido")+" ("+abi+").";
+      }
+    }catch(error){
+      output.textContent="Runtime Android: não foi possível consultar a ponte nativa ("+(error?.message||"erro") +").";
+    }
+  }
   function addMessage(role,text){
     $("welcomeActions").hidden=true;
     const el=document.createElement("article");
@@ -93,9 +114,9 @@
     try{recognition.start()}catch(error){$("voiceStatus").textContent="Não foi possível iniciar o microfone.";}
   }
 
-  $("settingsToggle").addEventListener("click",()=>{$("connectionPanel").hidden=!$("connectionPanel").hidden;});
-  $("voiceSettingsButton").addEventListener("click",()=>{$("connectionPanel").hidden=false;$("voiceView").hidden=true;$("homeView").hidden=false;});
-  $("voiceMenuButton").addEventListener("click",()=>{$("connectionPanel").hidden=!$("connectionPanel").hidden;});
+  $("settingsToggle").addEventListener("click",()=>{$("connectionPanel").hidden=!$("connectionPanel").hidden;if(!$("connectionPanel").hidden)refreshNativeRuntimeStatus();});
+  $("voiceSettingsButton").addEventListener("click",()=>{$("connectionPanel").hidden=false;$("voiceView").hidden=true;$("homeView").hidden=false;refreshNativeRuntimeStatus();});
+  $("voiceMenuButton").addEventListener("click",()=>{$("connectionPanel").hidden=!$("connectionPanel").hidden;if(!$("connectionPanel").hidden)refreshNativeRuntimeStatus();});
   $("connectButton").addEventListener("click",connect);
   $("disconnectButton").addEventListener("click",()=>{state.adapter=null;$("token").value="";status(false,"Desconectado. O token foi removido da memória da sessão.");});
   $("newChatButton").addEventListener("click",()=>{state.history=[];messages.replaceChildren();$("welcomeActions").hidden=false;prompt.value="";updateComposer();});
