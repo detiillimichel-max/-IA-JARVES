@@ -15,6 +15,7 @@
 
   <section id="connectionPanel" class="connection-panel" hidden aria-label="Conexão do motor">
     <div class="panel-heading"><strong>Motor de inteligência</strong><span id="connectionPill" class="status-pill offline">Desconectado</span></div>
+    <p id="nativeRuntimeStatus" class="model-note" role="status">Runtime Android: aguardando diagnóstico.</p>
     <label for="endpoint">Endereço local</label><input id="endpoint" type="url" value="http://127.0.0.1:11434/v1" autocomplete="off">
     <label for="token">Token local do Solus</label><input id="token" type="password" placeholder="Token Bearer do Solus" autocomplete="off">
     <div class="panel-actions"><button id="connectButton" class="panel-primary" type="button">Conectar</button><button id="disconnectButton" class="panel-secondary" type="button" disabled>Desconectar</button></div>
