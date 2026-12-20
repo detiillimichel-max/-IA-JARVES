@@ -13,6 +13,20 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import com.getcapacitor.PermissionState;
+import android.Manifest;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import java.util.ArrayList;
+import java.util.Locale;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -30,11 +44,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Capacitor bridge for the IA-JARVES on-device runtime and hardware diagnostics. */
-@CapacitorPlugin(name = "JarvesRuntime")
+@CapacitorPlugin(name = "JarvesRuntime", permissions = { @Permission(strings = { Manifest.permission.RECORD_AUDIO }, alias = "microphone") })
 public class JarvesRuntimePlugin extends Plugin {
     private NativeRuntime nativeRuntime;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private volatile boolean modelLoaded = false;
+    private SpeechRecognizer speechRecognizer;
+    private TextToSpeech tts;
+    private volatile boolean ttsReady = false;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     static final String MODEL_URL = "https://huggingface.co/ggml-org/gemma-3-270m-it-GGUF/resolve/main/gemma-3-270m-it-Q8_0.gguf";
     static final long MODEL_BYTES = 291545600L;
     private File modelFile() { File d = new File(getContext().getFilesDir(), "models"); d.mkdirs(); return new File(d, "gemma-3-270m-it-Q8_0.gguf"); }
@@ -46,6 +64,12 @@ public class JarvesRuntimePlugin extends Plugin {
         } catch (UnsatisfiedLinkError error) {
             nativeRuntime = null;
         }
+        try {
+            tts = new TextToSpeech(getContext(), status -> {
+                ttsReady = status == TextToSpeech.SUCCESS;
+                if (ttsReady && tts != null) tts.setLanguage(new Locale("pt", "BR"));
+            });
+        } catch (Exception ignored) { tts = null; }
     }
 
     @PluginMethod
@@ -134,13 +158,137 @@ public class JarvesRuntimePlugin extends Plugin {
         executor.execute(() -> {
             try {
                 if (!modelLoaded) { call.reject("Modelo nao carregado"); return; }
-                String text = nativeRuntime.nativeGenerate(prompt, max);
+                int requestId = call.getInt("requestId", 0);
+                String text = nativeRuntime.nativeGenerate(prompt, max, piece -> {
+                    JSObject ev = new JSObject();
+                    ev.put("piece", piece);
+                    ev.put("requestId", requestId);
+                    notifyListeners("generateToken", ev);
+                });
                 JSObject o=new JSObject(); o.put("text", text == null ? "" : text.trim()); call.resolve(o);
             } catch (Exception e) { call.reject("Erro de geracao: " + e.getMessage()); }
         });
     }
     @PluginMethod public void cancel(PluginCall call) { if (nativeRuntime != null) nativeRuntime.nativeCancel(); call.resolve(); }
     @PluginMethod public void unloadModel(PluginCall call) { executor.execute(() -> { if (nativeRuntime != null) nativeRuntime.nativeUnloadModel(); modelLoaded=false; call.resolve(); }); }
+
+
+    // ---- Voz nativa (a Web Speech API nao existe no WebView) ----
+    @PluginMethod
+    public void startSpeech(PluginCall call) {
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            requestPermissionForAlias("microphone", call, "microphonePermissionCallback");
+            return;
+        }
+        startSpeechNow(call);
+    }
+
+    @PermissionCallback
+    private void microphonePermissionCallback(PluginCall call) {
+        if (getPermissionState("microphone") == PermissionState.GRANTED) {
+            startSpeechNow(call);
+        } else {
+            call.reject("Permita o microfone nas configurações do app para falar com o IA-JARVES.");
+        }
+    }
+
+    private void startSpeechNow(PluginCall call) {
+        String language = call.getString("language", "pt-BR");
+        boolean preferOffline = Boolean.TRUE.equals(call.getBoolean("preferOffline", true));
+        mainHandler.post(() -> {
+            try {
+                if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
+                    call.reject("Este aparelho não tem serviço de reconhecimento de voz do Android.");
+                    return;
+                }
+                if (speechRecognizer != null) { speechRecognizer.destroy(); speechRecognizer = null; }
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
+                speechRecognizer.setRecognitionListener(new RecognitionListener() {
+                    public void onReadyForSpeech(Bundle params) { notifySpeechState("ready"); }
+                    public void onBeginningOfSpeech() { notifySpeechState("speaking"); }
+                    public void onRmsChanged(float rmsdB) {
+                        JSObject ev = new JSObject(); ev.put("level", Math.max(0, rmsdB));
+                        notifyListeners("speechLevel", ev);
+                    }
+                    public void onBufferReceived(byte[] buffer) {}
+                    public void onEndOfSpeech() { notifySpeechState("processing"); }
+                    public void onError(int error) {
+                        JSObject ev = new JSObject();
+                        ev.put("code", error);
+                        ev.put("message", speechErrorMessage(error));
+                        notifyListeners("speechError", ev);
+                    }
+                    public void onResults(Bundle results) { emitSpeech(results, "speechResult"); }
+                    public void onPartialResults(Bundle partialResults) { emitSpeech(partialResults, "speechPartial"); }
+                    public void onEvent(int eventType, Bundle params) {}
+                });
+                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
+                intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline);
+                speechRecognizer.startListening(intent);
+                JSObject o = new JSObject(); o.put("listening", true); call.resolve(o);
+            } catch (Exception e) {
+                call.reject("Não foi possível abrir o microfone: " + e.getMessage());
+            }
+        });
+    }
+
+    private void notifySpeechState(String state) {
+        JSObject ev = new JSObject(); ev.put("state", state);
+        notifyListeners("speechState", ev);
+    }
+
+    private void emitSpeech(Bundle results, String event) {
+        ArrayList<String> texts = results == null ? null
+            : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        JSObject ev = new JSObject();
+        ev.put("text", texts != null && !texts.isEmpty() ? texts.get(0) : "");
+        notifyListeners(event, ev);
+    }
+
+    private String speechErrorMessage(int error) {
+        switch (error) {
+            case SpeechRecognizer.ERROR_AUDIO: return "Erro de áudio no microfone. Tente de novo.";
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "Permita o microfone nas configurações do app.";
+            case SpeechRecognizer.ERROR_NETWORK:
+            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
+                return "Sem internet e sem pacote de voz offline em português neste aparelho. Com internet, baixe o pacote: Configurações > Google > Voz > Reconhecimento offline > Português (Brasil).";
+            case SpeechRecognizer.ERROR_NO_MATCH: return "Não entendi. Toque no microfone e fale mais perto.";
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: return "O microfone já está em uso. Espere um instante e tente de novo.";
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "Não ouvi nada. Toque no microfone e fale logo em seguida.";
+            case 12: // ERROR_LANGUAGE_NOT_SUPPORTED
+            case 13: // ERROR_LANGUAGE_UNAVAILABLE
+                return "Português offline não está instalado neste aparelho. Com internet, baixe o pacote de voz em Configurações > Google > Voz > Reconhecimento offline.";
+            default: return "Não consegui ouvir (erro " + error + "). Tente novamente.";
+        }
+    }
+
+    @PluginMethod
+    public void stopSpeech(PluginCall call) {
+        mainHandler.post(() -> {
+            try { if (speechRecognizer != null) speechRecognizer.stopListening(); } catch (Exception ignored) {}
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void speak(PluginCall call) {
+        String text = call.getString("text", "");
+        if (tts == null || !ttsReady) { call.reject("Voz de leitura não disponível neste aparelho."); return; }
+        tts.setLanguage(new Locale("pt", "BR"));
+        int r = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarves-answer");
+        if (r == TextToSpeech.ERROR) call.reject("Não foi possível falar a resposta.");
+        else call.resolve();
+    }
+
+    @PluginMethod
+    public void stopSpeak(PluginCall call) {
+        try { if (tts != null) tts.stop(); } catch (Exception ignored) {}
+        call.resolve();
+    }
 
     private JSObject collectHardwareDiagnostics() {
         JSObject hardware = new JSObject();
