@@ -7,3 +7,5 @@
 .voice-send{width:62px;height:62px;flex:none;border:0;border-radius:50%;background:#315efb;color:#fff;font-size:25px}
 .voice-mic{font-size:27px}
 .composer-mic,.voice-mic{display:grid;place-items:center}.lucide-icon{width:24px;height:24px;display:block;flex:none}.voice-mic .lucide-icon{width:27px;height:27px}
+
+.voice-answer{max-width:92%;max-height:34svh;overflow:auto;margin:16px auto 0;padding:14px 18px;border-radius:20px;background:#171717;color:#f2f2f2;font-size:17px;line-height:1.5;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:auto}.voice-answer:empty{display:none}

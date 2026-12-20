@@ -1,6 +1,6 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const state = {adapter:null,connected:false,history:[],busy:false,queue:[],recognition:null,listening:false,nativeReady:false,nativeLoading:null,currentAnswerEl:null,currentRequestId:0,streamedText:"",cancelled:false};
+  const state = {adapter:null,connected:false,history:[],busy:false,queue:[],recognition:null,listening:false,nativeReady:false,nativeLoading:null,currentAnswerEl:null,currentRequestId:0,streamedText:"",cancelled:false,currentFromVoice:false};
   const nativePlugin=()=>window.Capacitor?.Plugins?.JarvesRuntime;
   const messages = $("messages"), prompt = $("prompt");
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -106,28 +106,61 @@
         if(e.requestId && e.requestId!==state.currentRequestId) return;
         state.streamedText+=e.piece||"";
         state.currentAnswerEl.textContent=state.streamedText;
+        if(state.currentFromVoice)showVoiceAnswer(state.streamedText);
         messages.scrollTop=messages.scrollHeight;
       })).catch(()=>{});
     }
     return streamListenerReady;
   }
 
+
+  const normText=t=>(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+  function isEcho(answer,question){
+    const a=normText(answer),q=normText(question);
+    if(!a||!q)return true;
+    return a===q||a===q.replace(/^(o que e|oque e) /,"")||(a.length<q.length+12&&a.includes(q));
+  }
+  function cleanPairs(){
+    // Historico contaminado (resposta = eco da pergunta) ensina o modelo
+    // pequeno a repetir. So pares limpos entram no prompt.
+    const pairs=[];const h=state.history.slice(0,-1);
+    for(let i=0;i+1<h.length;i+=2){
+      const u=h[i],a=h[i+1];
+      if(u.role==="user"&&a.role==="assistant"&&!isEcho(a.content,u.content)&&normText(a.content).length>15&&!a.content.startsWith("Não consegui responder"))pairs.push([u,a]);
+    }
+    return pairs.slice(-3);
+  }
+  function offlinePrompt(question,withHistory){
+    const hist=withHistory?cleanPairs().map(([u,a])=>"<start_of_turn>user\n"+u.content+"<end_of_turn>\n<start_of_turn>model\n"+a.content+"<end_of_turn>\n").join(""):"";
+    return "<bos>"+hist+"<start_of_turn>user\nResponda em português brasileiro, de forma simples e direta. Não repita a pergunta.\n\n"+question+"<end_of_turn>\n<start_of_turn>model\n";
+  }
+  function showVoiceAnswer(text){const el=$("voiceAnswer");if(el){el.textContent=text;el.scrollTop=el.scrollHeight;}}
+
   async function askNow(question,fromVoice,alreadyShown=false){
     if(!alreadyShown)addMessage("user",question);state.history.push({role:"user",content:question});
     state.busy=true;state.cancelled=false;updateComposer();
     const started=Date.now();
     const answerEl=addMessage("assistant","Pensando offline… 0s");
-    state.currentAnswerEl=answerEl;state.streamedText="";state.currentRequestId++;
+    state.currentAnswerEl=answerEl;state.streamedText="";state.currentRequestId++;state.currentFromVoice=!!fromVoice;
     const timer=setInterval(()=>{ if(!state.streamedText) answerEl.textContent="Pensando offline… "+Math.round((Date.now()-started)/1000)+"s"; },1000);
-    if(fromVoice)$("voiceStatus").textContent="Pensando…";
+    if(fromVoice){$("voiceStatus").textContent="Pensando…";showVoiceAnswer("");}
     try{
       let answer;
       if(state.nativeReady){
         await ensureStreamListener();
-        const sistema="<start_of_turn>user\nVocê é o IA-JARVES, assistente do Michel. Responda SEMPRE somente em português brasileiro, com frases simples e diretas. Nunca responda em inglês, mesmo se a pergunta tiver palavras em inglês. Se não souber, diga em português que não sabe.<end_of_turn>\n<start_of_turn>model\nEntendido. Vou responder sempre em português brasileiro.<end_of_turn>\n";
-        const hist=state.history.slice(-8).map((m,i,arr)=>"<start_of_turn>"+(m.role==="assistant"?"model":"user")+"\n"+m.content+(m.role==="user"&&i===arr.length-1?"\n\nResponda somente em português brasileiro. Não use inglês.":"")+"<end_of_turn>\n").join("");
-        const result=await nativePlugin().generate({prompt:"<bos>\n"+sistema+hist+"<start_of_turn>model\n",maxTokens:256,requestId:state.currentRequestId});
-        answer=(result.text||state.streamedText||"").trim();
+        const runOffline=async(promptText)=>{
+          state.streamedText="";answerEl.textContent="Pensando offline…";if(fromVoice)showVoiceAnswer("");
+          state.currentRequestId++;
+          const r=await nativePlugin().generate({prompt:promptText,maxTokens:256,requestId:state.currentRequestId});
+          return (r.text||state.streamedText||"").trim();
+        };
+        answer=await runOffline(offlinePrompt(question,true));
+        if(!state.cancelled&&isEcho(answer,question)){
+          // Eco detectado: tenta de novo SEM historico e com ordem direta.
+          if(fromVoice)$("voiceStatus").textContent="Tentando de novo…";
+          answer=await runOffline("<bos><start_of_turn>user\nExplique com suas palavras, em português brasileiro, sem repetir a pergunta: "+question+"<end_of_turn>\n<start_of_turn>model\n");
+        }
+        if(!state.cancelled&&isEcho(answer,question))answer="Não consegui responder isso agora. Tente perguntar de outro jeito, por exemplo: “Explique "+question.replace(/[?.!]+$/,"")+" de forma simples”.";
       } else {
         const result=await state.adapter.chat([{role:"system",content:"Você é o IA-JARVES. Responda sempre somente em português brasileiro, simples e direto. Nunca responda em inglês."},...state.history.slice(-12)]);
         answer=result.choices?.[0]?.message?.content;
@@ -136,14 +169,14 @@
       else{
         if(typeof answer!=="string"||!answer.trim())throw new Error("O motor não retornou texto. Toque em ☰ e confira se o modelo está carregado.");
         answerEl.textContent=answer;state.history.push({role:"assistant",content:answer});
-        if(fromVoice){$("voiceStatus").textContent="Resposta pronta";speak(answer);}
+        if(fromVoice){showVoiceAnswer(answer);$("voiceStatus").textContent="Falando a resposta…";await speak(answer);$("voiceStatus").textContent="Resposta pronta. Toque no microfone para falar de novo";}
       }
     }catch(error){
       if(state.cancelled){answerEl.textContent=state.streamedText.trim()||"Resposta interrompida.";}
       else{answerEl.textContent=friendly(error);state.history.pop();if(fromVoice)$("voiceStatus").textContent="Não foi possível responder";}
     }
     finally{
-      clearInterval(timer);state.busy=false;state.currentAnswerEl=null;updateComposer();
+      clearInterval(timer);state.busy=false;state.currentAnswerEl=null;state.currentFromVoice=false;updateComposer();
       if(!state.busy&&!state.queue.length) engineStatus(state.nativeReady?"IA offline pronta: Gemma 3 270M no aparelho":(state.adapter?"Conectado ao Solus":"Motor não conectado — toque em ☰"));
       const next=state.queue.shift();
       if(next) askNow(next.text,next.fromVoice,true);
