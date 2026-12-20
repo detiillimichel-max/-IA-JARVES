@@ -8,8 +8,9 @@ PWA de inteligência artificial com interface web preservada e runtime Android o
 - Capacitor 8.7.1 empacota a interface para Android.
 - Estrutura Android nativa persistida no repositório pela automação **Persist Android Native Project**.
 - CMake + Android NDK preparados para compilar a biblioteca C++ em `arm64-v8a`.
-- O código C++ atual é somente um scaffold de validação; ainda não é o motor de inferência.
-- Próxima integração: JNI/Kotlin + llama.cpp + modelos GGUF.
+- llama.cpp (b6139, fixado) integrado via JNI, compilado para arm64-v8a.
+- Botão no painel baixa o Gemma 3 270M Q8_0 GGUF (291 MB, ggml-org no Hugging Face) para a pasta privada do app, com progresso e retomada; depois carrega e conversa offline, sem Solus.
+- Permissão de microfone (RECORD_AUDIO) declarada e pedida ao tocar no microfone.
 - Solus permanece independente e não será dependência obrigatória do runtime final.
 
 ## PWA no GitHub Pages
